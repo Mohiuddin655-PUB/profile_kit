@@ -17,6 +17,9 @@ class PublicProfiles<T> {
 
   static PublicProfiles<Object?>? _instance;
 
+  /// [init] was called: a background engine that may start it again asks first.
+  static bool get started => _instance != null;
+
   /// The one started by [init].
   static PublicProfiles<Object?> get i => _instance ?? (throw StateError('PublicProfiles.init has not been called'));
 
