@@ -36,16 +36,13 @@ final class ProfileMissing<T> extends ProfileState<T> {
   final ProfileFailure failure;
 }
 
-/// Their [profile]; [failure] when the last look failed and this is the one kept.
+/// Their [profile]: the last one had, kept while a newer one fails.
 final class ProfileShown<T> extends ProfileState<T> {
   /// Their profile.
-  const ProfileShown(this.profile, {this.failure});
+  const ProfileShown(this.profile);
 
   /// What shows.
   final T profile;
-
-  /// Why the last look had no newer one; null when it didn't fail.
-  final ProfileFailure? failure;
 }
 
 /// They have no profile: an item showing them is left out.

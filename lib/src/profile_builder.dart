@@ -102,11 +102,11 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
     setState(() {});
   }
 
-  /// Both shown, with the same failure, and what this builds from the same: no rebuild.
+  /// Both shown, and what this builds from the same: no rebuild.
   bool _looksSame(ProfileState<T> before, ProfileState<T> after) {
     final same = widget.same;
     if (same == null || before is! ProfileShown<T> || after is! ProfileShown<T>) return false;
-    return before.failure == after.failure && same(before.profile, after.profile);
+    return same(before.profile, after.profile);
   }
 
   void _visibilityChanged(VisibilityInfo info) {

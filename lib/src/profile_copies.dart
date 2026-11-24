@@ -34,12 +34,12 @@ class ProfileCopies<T> {
     return _config.decode(values is Map ? Map<String, Object?>.from(values) : null);
   }
 
-  /// [copy] as ProfileBuilder shows it, with [failure], the last look's.
+  /// [copy] as ProfileBuilder shows it; [failure], the last look's, only matters with no copy.
   ProfileState<T> stateOf(Map<String, Object?>? copy, ProfileFailure? failure) {
     if (copy == null) return failure == null ? ProfileWaiting<T>() : ProfileMissing<T>(failure);
     final values = copy[ProfileCopyKeys.values];
     if (values is! Map) return ProfileNone<T>();
-    return ProfileShown<T>(_config.decode(Map<String, Object?>.from(values)), failure: failure);
+    return ProfileShown<T>(_config.decode(Map<String, Object?>.from(values)));
   }
 
   /// [remote] as JSON can keep it; null stays null (no profile).

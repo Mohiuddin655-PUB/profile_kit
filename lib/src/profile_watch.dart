@@ -50,7 +50,8 @@ class ProfileWatch<T> {
   /// The look at them ended with no profile had, for [reason].
   void missed(ProfileFailure reason) {
     failure.value = reason;
-    state.value = _copies.stateOf(copy, reason);
+    // A profile had stays as it shows; only none had says why.
+    if (copy == null) state.value = ProfileMissing<T>(reason);
   }
 
   /// Listening stops, the views stay: the app is in the background. The time heard is let go, so the look at the
