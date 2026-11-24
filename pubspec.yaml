@@ -1,0 +1,17 @@
+name: profile_kit
+description: "Others' profiles for any app and any backend: each kept in the cache with the time it was read at, and read again only when the backend's time is newer; one shared listener for each person on screen, a retry plan, and a cache limit (PublicProfiles, ProfileBuilder). The backend and the cache are the app's, behind ProfileRemote and ProfileStore."
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.13.2
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  visibility_detector: ^0.4.0+2
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
