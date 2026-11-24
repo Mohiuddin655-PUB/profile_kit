@@ -2,12 +2,15 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import 'profile_copies.dart';
 import 'profile_state.dart';
 
 /// Someone on screen, as PublicProfiles follows them: their profile, an empty one when they have none.
 class ProfileWatch<T> {
-  /// Starts from the cache's [copy], given as [given].
-  ProfileWatch(this.copy, T? given) : profile = ValueNotifier(given);
+  /// Starts from the cache's [copy].
+  ProfileWatch(this._copies, this.copy) : profile = ValueNotifier(_copies.givenOf(copy)), state = ValueNotifier(_copies.stateOf(copy, null));
+
+  final ProfileCopies<T> _copies;
 
   /// The copy shown now.
   Map<String, Object?>? copy;
@@ -17,6 +20,9 @@ class ProfileWatch<T> {
 
   /// Why the last look at them on screen ended with no profile had; null when it didn't.
   final failure = ValueNotifier<ProfileFailure?>(null);
+
+  /// Both, as ProfileBuilder shows them.
+  final ValueNotifier<ProfileState<T>> state;
 
   /// How many screens show them.
   int screens = 0;
@@ -33,15 +39,19 @@ class ProfileWatch<T> {
   /// Closes the listener after the grace, once no screen shows them.
   Timer? closing;
 
-  /// A new copy, given as [given].
-  void update(Map<String, Object?> next, T? given) {
+  /// A new copy.
+  void update(Map<String, Object?> next) {
     copy = next;
-    profile.value = given;
+    profile.value = _copies.givenOf(next);
     failure.value = null;
+    state.value = _copies.stateOf(next, null);
   }
 
   /// The look at them ended with no profile had, for [reason].
-  void missed(ProfileFailure reason) => failure.value = reason;
+  void missed(ProfileFailure reason) {
+    failure.value = reason;
+    state.value = _copies.stateOf(copy, reason);
+  }
 
   /// Listening stops, the views stay: the app is in the background. The time heard is let go, so the look at the
   /// front waits for the one heard then.

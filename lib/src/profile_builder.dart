@@ -7,7 +7,7 @@ import 'public_profiles.dart';
 
 /// Builds with [uid]'s profile (auto): watches them while over half of it is on screen ([visibleOnly]) or while in the
 /// tree, with the app in front; unwatches as it leaves, and rebuilds only itself when the profile changes. Not watched
-/// yet, it shows the cache's copy. [profile] is null while there is none, an empty one when they have none. [T]: the
+/// yet, it shows the cache's copy, as a [ProfileState]. [T]: the
 /// type PublicProfiles.init was given.
 class ProfileBuilder<T> extends StatefulWidget {
   /// See each field.
@@ -16,7 +16,8 @@ class ProfileBuilder<T> extends StatefulWidget {
   /// Whose profile.
   final String uid;
 
-  /// What it builds: their profile, and why the last look ended with none had; [child] is passed through, built once.
+  /// What it builds: their profile, or why there is none (switch over [ProfileState]); [child] is passed through,
+  /// built once.
   final Widget Function(BuildContext context, ProfileState<T> state, Widget? child) builder;
 
   /// A new profile that shows the same as the one before (only what this builds from): no rebuild. None: every
@@ -37,10 +38,8 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
   /// Seen when over half of it is on screen.
   static const _seenFraction = 0.5;
 
-  ValueListenable<T?>? _live;
-  ValueListenable<ProfileFailure?>? _failureLive;
-  T? _profile;
-  ProfileFailure? _failure;
+  ValueListenable<ProfileState<T>>? _live;
+  late ProfileState<T> _state;
 
   /// The uid watched now; null while not watching.
   String? _watching;
@@ -76,42 +75,38 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
   /// Watches when it should now, else shows the cache's copy.
   void _sync() {
     if (_visibleOnly && !_visible) {
-      _profile = _profiles.cached(widget.uid);
-      _failure = null;
+      _state = _profiles.cachedState(widget.uid);
       return;
     }
     if (_watching == widget.uid) return;
     _watching = widget.uid;
-    final live = _live = _profiles.watch(widget.uid)..addListener(_changed);
-    final failure = _failureLive = _profiles.failureOf(widget.uid)..addListener(_failureChanged);
-    _profile = live.value ?? _profile;
-    _failure = failure.value;
+    _profiles.watch(widget.uid);
+    _state = (_live = _profiles.stateOf(widget.uid)..addListener(_changed)).value;
   }
 
   void _stop() {
     final watching = _watching;
     if (watching == null) return;
     _live?.removeListener(_changed);
-    _failureLive?.removeListener(_failureChanged);
     _live = null;
-    _failureLive = null;
     _watching = null;
     _profiles.unwatch(watching);
   }
 
   void _changed() {
     final after = _live?.value;
-    final before = _profile;
+    final before = _state;
     if (after == null || identical(after, before)) return;
-    _profile = after;
-    final same = widget.same;
-    if (before != null && same != null && same(before, after)) return;
+    _state = after;
+    if (_looksSame(before, after)) return;
     setState(() {});
   }
 
-  void _failureChanged() {
-    final failure = _failureLive?.value;
-    if (failure != _failure) setState(() => _failure = failure);
+  /// Both shown, with the same failure, and what this builds from the same: no rebuild.
+  bool _looksSame(ProfileState<T> before, ProfileState<T> after) {
+    final same = widget.same;
+    if (same == null || before is! ProfileShown<T> || after is! ProfileShown<T>) return false;
+    return before.failure == after.failure && same(before.profile, after.profile);
   }
 
   void _visibilityChanged(VisibilityInfo info) {
@@ -126,7 +121,7 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final built = widget.builder(context, ProfileState(profile: _profile, failure: _failure), widget.child);
+    final built = widget.builder(context, _state, widget.child);
     if (!_visibleOnly) return built;
     return VisibilityDetector(key: _key, onVisibilityChanged: _visibilityChanged, child: built);
   }

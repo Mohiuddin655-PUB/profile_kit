@@ -22,7 +22,7 @@ final profiles = PublicProfiles.of<MyProfile>();
 profiles.login(uid);                       // signed in
 profiles.logout();                         // signed out
 
-ProfileBuilder<MyProfile>(uid: uid, builder: (context, state, child) => ...);   // auto: state.profile, state.failure
+ProfileBuilder<MyProfile>(uid: uid, builder: (context, state, child) => ...);   // auto: switch over ProfileShown, ProfileNone, ProfileWaiting, ProfileMissing
 final p = profiles.watch(uid); /* ... */ profiles.unwatch(uid);                   // manual
 await profiles.get(uid);                   // once
 ```

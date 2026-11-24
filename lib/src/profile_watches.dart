@@ -42,14 +42,14 @@ class ProfileWatches<T> {
   };
 
   /// A new copy of [uid], for their views.
-  void show(String uid, Map<String, Object?> copy) => _watched[uid]?.update(copy, _copies.givenOf(copy));
+  void show(String uid, Map<String, Object?> copy) => _watched[uid]?.update(copy);
 
   /// See PublicProfiles.watch.
   ValueListenable<T?> watch(String uid) {
     var watched = _watched[uid];
     if (watched == null) {
       final copy = _copies.read(uid);
-      watched = ProfileWatch<T>(copy, _copies.givenOf(copy));
+      watched = ProfileWatch<T>(_copies, copy);
       _watched[uid] = watched;
     }
     watched.closing?.cancel();
@@ -78,6 +78,9 @@ class ProfileWatches<T> {
       watched.close();
     });
   }
+
+  /// See PublicProfiles.stateOf.
+  ValueListenable<ProfileState<T>> stateOf(String uid) => _watched[uid]?.state ?? ValueNotifier(_copies.stateOf(_copies.read(uid), null));
 
   /// See PublicProfiles.failureOf.
   ValueListenable<ProfileFailure?> failureOf(String uid) => _watched[uid]?.failure ?? ValueNotifier(null);
@@ -145,7 +148,7 @@ class ProfileWatches<T> {
     // The cache itself, as keep may have filled it since: then it is what shows.
     final cache = _copies.read(uid);
     if (ProfileCopies.isLatest(cache, watched.time)) {
-      if (cache != null && cache[ProfileCopyKeys.time] != watched.copy?[ProfileCopyKeys.time]) watched.update(cache, _copies.givenOf(cache));
+      if (cache != null && cache[ProfileCopyKeys.time] != watched.copy?[ProfileCopyKeys.time]) watched.update(cache);
       return;
     }
     if (!_retries.allows(uid, watched.time)) return watched.missed(ProfileFailure.retryLater);

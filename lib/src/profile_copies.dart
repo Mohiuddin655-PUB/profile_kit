@@ -1,5 +1,6 @@
 import '../keys/profile_copy_keys.dart';
 import 'profile_config.dart';
+import 'profile_state.dart';
 
 /// Each person's profile as the cache keeps it: `{time, values}`.
 class ProfileCopies<T> {
@@ -31,6 +32,14 @@ class ProfileCopies<T> {
     if (copy == null) return null;
     final values = copy[ProfileCopyKeys.values];
     return _config.decode(values is Map ? Map<String, Object?>.from(values) : null);
+  }
+
+  /// [copy] as ProfileBuilder shows it, with [failure], the last look's.
+  ProfileState<T> stateOf(Map<String, Object?>? copy, ProfileFailure? failure) {
+    if (copy == null) return failure == null ? ProfileWaiting<T>() : ProfileMissing<T>(failure);
+    final values = copy[ProfileCopyKeys.values];
+    if (values is! Map) return ProfileNone<T>();
+    return ProfileShown<T>(_config.decode(Map<String, Object?>.from(values)), failure: failure);
   }
 
   /// [remote] as JSON can keep it; null stays null (no profile).

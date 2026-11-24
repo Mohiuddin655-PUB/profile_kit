@@ -84,6 +84,12 @@ class PublicProfiles<T> {
   /// [uid] left a screen; once for each [watch]. The listener closes unwatchGrace after the last.
   void unwatch(String uid) => _watches.unwatch(uid);
 
+  /// [uid]'s profile and the last look's failure, as ProfileBuilder shows them; the cache's while not watched.
+  ValueListenable<ProfileState<T>> stateOf(String uid) => _watches.stateOf(uid);
+
+  /// [uid]'s cache as ProfileBuilder shows it, nothing asked.
+  ProfileState<T> cachedState(String uid) => _copies.stateOf(_copies.read(uid), null);
+
   /// Why the last look at [uid] on screen ended with no profile had; null when it didn't or they aren't watched.
   ValueListenable<ProfileFailure?> failureOf(String uid) => _watches.failureOf(uid);
 

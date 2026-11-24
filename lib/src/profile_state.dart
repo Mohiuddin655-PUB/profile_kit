@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart' show immutable;
-
 /// Why the last look at someone on screen ended with no profile had.
 enum ProfileFailure {
   /// The phone had no net.
@@ -18,18 +16,40 @@ enum ProfileFailure {
   retryLater,
 }
 
-/// What ProfileBuilder builds with: the profile, and why the last look had none.
-@immutable
-class ProfileState<T> {
-  /// See each field.
-  const ProfileState({this.profile, this.failure});
+/// What ProfileBuilder builds with, one of four; a switch over it covers every case.
+sealed class ProfileState<T> {
+  const ProfileState();
+}
 
-  /// Null while there is none; an empty one when they have none.
-  final T? profile;
+/// No profile had yet, and no look has failed: a placeholder keeps moving.
+final class ProfileWaiting<T> extends ProfileState<T> {
+  /// Nothing had yet.
+  const ProfileWaiting();
+}
 
-  /// Why the last look ended with none had; null when it didn't.
+/// No profile had, and the last look failed for [failure]: a placeholder stops moving.
+final class ProfileMissing<T> extends ProfileState<T> {
+  /// Nothing had, for [failure].
+  const ProfileMissing(this.failure);
+
+  /// Why the last look had none.
+  final ProfileFailure failure;
+}
+
+/// Their [profile]; [failure] when the last look failed and this is the one kept.
+final class ProfileShown<T> extends ProfileState<T> {
+  /// Their profile.
+  const ProfileShown(this.profile, {this.failure});
+
+  /// What shows.
+  final T profile;
+
+  /// Why the last look had no newer one; null when it didn't fail.
   final ProfileFailure? failure;
+}
 
-  /// The last look ended with none had: a placeholder stops moving.
-  bool get failed => failure != null;
+/// They have no profile: an item showing them is left out.
+final class ProfileNone<T> extends ProfileState<T> {
+  /// They have none.
+  const ProfileNone();
 }
