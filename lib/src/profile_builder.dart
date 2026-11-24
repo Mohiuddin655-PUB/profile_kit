@@ -4,7 +4,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import 'public_profiles.dart';
 
-/// Builds with [uid]'s profile (auto): watches them while it is on screen ([visibleOnly]) or in the tree, unwatches as
+/// Builds with [uid]'s profile (auto): watches them while over half of it is on screen ([visibleOnly]) or while in the tree, with the app in front, unwatches as
 /// it leaves, and rebuilds only itself when the profile changes. Not watched yet, it shows the cache's copy. [profile]
 /// is null while there is none, an empty one when they have none. [T]: the type PublicProfiles.init was given.
 class ProfileBuilder<T> extends StatefulWidget {
@@ -17,7 +17,7 @@ class ProfileBuilder<T> extends StatefulWidget {
   /// What it builds; [child] is passed through, built once.
   final Widget Function(BuildContext context, T? profile, Widget? child) builder;
 
-  /// Watches only while some of it is on screen; null: the config's visibleOnly.
+  /// Watches only while over half of it is on screen; null: the config's visibleOnly.
   final bool? visibleOnly;
 
   /// A part that doesn't depend on the profile.
@@ -28,6 +28,9 @@ class ProfileBuilder<T> extends StatefulWidget {
 }
 
 class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
+  /// Seen when over half of it is on screen.
+  static const _seenFraction = 0.5;
+
   late ValueListenable<T?> _profile;
 
   /// The uid watched now; null while not watching.
@@ -82,7 +85,7 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
   void _visibilityChanged(VisibilityInfo info) {
     // The detector may still tell after dispose.
     if (!mounted) return;
-    final visible = info.visibleFraction > 0;
+    final visible = info.visibleFraction > _seenFraction;
     if (visible == _visible) return;
     _visible = visible;
     if (!visible) _stop();

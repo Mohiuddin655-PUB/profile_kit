@@ -51,7 +51,7 @@ class ProfileConfig<T> {
   /// The most people the cache keeps; the least recently used are dropped first, never someone on screen.
   final int limit;
 
-  /// ProfileBuilder watches only while some of it is on screen (a builder may say otherwise).
+  /// ProfileBuilder watches only while over half of it is on screen (a builder may say otherwise).
   final bool visibleOnly;
 
   /// No screen shows someone any more: their listener closes only after this, so one scrolled off and soon back keeps it.

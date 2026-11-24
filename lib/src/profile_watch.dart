@@ -41,6 +41,14 @@ class ProfileWatch<T> {
   /// The look at them ended with no profile had.
   void missed() => failed.value = true;
 
+  /// Listening stops, the views stay: the app is in the background. The time heard is let go, so the look at the
+  /// front waits for the one heard then.
+  void pause() {
+    unawaited(updates?.cancel());
+    updates = null;
+    heard = false;
+  }
+
   /// Nothing is listened to any more.
   void close() {
     closing?.cancel();

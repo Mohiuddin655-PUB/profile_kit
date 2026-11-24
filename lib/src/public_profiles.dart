@@ -1,15 +1,13 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 
-import '../error_codes/profile_errors.dart';
-import '../keys/profile_copy_keys.dart';
 import 'profile_config.dart';
 import 'profile_copies.dart';
 import 'profile_loads.dart';
 import 'profile_retries.dart';
 import 'profile_uses.dart';
-import 'profile_watch.dart';
+import 'profile_watches.dart';
 
 /// Others' profiles (docs/anom/architectures/*/public_profiles): each kept in the cache with the backend's time it was
 /// read at, and read again only when that time is newer than the cache's. [init] once, then [i] or [of].
@@ -39,12 +37,12 @@ class PublicProfiles<T> {
   String _me = '';
   late final _copies = ProfileCopies<T>(_config);
   late final _retries = ProfileRetries(_config, () => _me.isNotEmpty);
-  late final _uses = ProfileUses(_config, _watched.containsKey, _retries.keyOf);
-  late final _loads = ProfileLoads<T>(_config, _copies, _retries, _uses, (uid, copy) => _watched[uid]?.update(copy, _copies.givenOf(copy)));
+  late final ProfileUses _uses = ProfileUses(_config, (uid) => _watches.has(uid), _retries.keyOf);
+  late final ProfileLoads<T> _loads = ProfileLoads<T>(_config, _copies, _retries, _uses, (uid, copy) => _watches.show(uid, copy));
+  late final ProfileWatches<T> _watches = ProfileWatches<T>(_config, _copies, _retries, () => _loads);
 
   /// One confirm a person at a time for each kind of get: latest, and not.
   final _confirming = <String, Future<Map<String, Object?>?>>{};
-  final _watched = <String, ProfileWatch<T>>{};
 
   /// What ProfileBuilder watches by, unless it says otherwise.
   bool get visibleOnly => _config.visibleOnly;
@@ -74,43 +72,19 @@ class PublicProfiles<T> {
   /// [uid]'s profile as the cache has it, nothing asked: null when not kept, an empty one when kept as having none.
   T? cached(String uid) => uid.isEmpty ? null : _copies.givenOf(_copies.read(uid));
 
-  /// [uid] is on screen: their profile, changing as it changes. Each watch needs its [unwatch] (ProfileBuilder does both).
+  /// [uid] is on screen, with the app in front: their profile, changing as it changes. Each watch needs its [unwatch]
+  /// (ProfileBuilder does both); the app's background and front are handled here.
   ValueListenable<T?> watch(String uid) {
     if (uid.isEmpty) return ValueNotifier(null);
     _uses.used(uid);
-
-    var watched = _watched[uid];
-    if (watched == null) {
-      final copy = _copies.read(uid);
-      watched = ProfileWatch<T>(copy, _copies.givenOf(copy));
-      _watched[uid] = watched;
-      watched.updates = _config.remote
-          .times(uid)
-          .listen((time) => _heard(uid, time), onError: (Object error, StackTrace stack) => _loads.failed(error, stack, ProfileErrors.listen));
-    }
-
-    watched.closing?.cancel();
-    watched.screens++;
-    // Each view looks: a time heard while none was on screen is looked at now.
-    unawaited(_refresh(uid));
-    return watched.profile;
+    return _watches.watch(uid);
   }
 
   /// [uid] left a screen; once for each [watch]. The listener closes unwatchGrace after the last.
-  void unwatch(String uid) {
-    final watched = _watched[uid];
-    if (watched == null || watched.screens == 0) return;
-
-    watched.screens--;
-    if (watched.screens > 0) return;
-    watched.closing = Timer(_config.unwatchGrace, () {
-      _watched.remove(uid);
-      watched.close();
-    });
-  }
+  void unwatch(String uid) => _watches.unwatch(uid);
 
   /// Whether the last look at [uid] on screen ended with no profile had; false when they aren't watched.
-  ValueListenable<bool> failedOf(String uid) => _watched[uid]?.failed ?? ValueNotifier(false);
+  ValueListenable<bool> failedOf(String uid) => _watches.failedOf(uid);
 
   /// [remote], a profile another read brought (a liked card), kept so it isn't read again. [since]: when that read
   /// started, by the server's clock; kept as its time, with no read of the backend's time.
@@ -129,47 +103,16 @@ class PublicProfiles<T> {
   /// Nothing is listened to or read any more; the cache stays.
   void logout() {
     _me = '';
-    for (final watched in _watched.values) {
-      watched.close();
-    }
-    _watched.clear();
+    _watches.stop();
     _retries.stop();
   }
 
   /// Not used any more (tests, a reset).
   void dispose() {
     logout();
+    _watches.dispose();
     _uses.dispose();
     _instance = null;
-  }
-
-  void _heard(String uid, Object? time) {
-    final watched = _watched[uid];
-    if (watched == null) return;
-    watched.heard = true;
-    watched.time = time;
-    unawaited(_refresh(uid));
-  }
-
-  /// On screen with a time heard: read only when the cache is behind and a new update, or a due retry, allows it.
-  Future<void> _refresh(String uid) async {
-    // A load already running may bring this very time.
-    await _loads.running(uid);
-
-    final watched = _watched[uid];
-    if (watched == null || watched.screens == 0) return;
-    // Offline no time comes, so the view isn't left waiting for one.
-    if (!_config.online()) return watched.missed();
-    if (!watched.heard) return;
-    // The cache itself, as keep may have filled it since: then it is what shows.
-    final cache = _copies.read(uid);
-    if (ProfileCopies.isLatest(cache, watched.time)) {
-      if (cache != null && cache[ProfileCopyKeys.time] != watched.copy?[ProfileCopyKeys.time]) watched.update(cache, _copies.givenOf(cache));
-      return;
-    }
-    if (!_retries.allows(uid, watched.time)) return watched.missed();
-
-    if (await _loads.load(uid, watched.time) == null) watched.missed();
   }
 
   // Not a finally: one that asks no server ends before putIfAbsent has kept it.
@@ -184,8 +127,8 @@ class PublicProfiles<T> {
   Future<Map<String, Object?>?> _confirm(String uid, {required bool latest}) async {
     final Object? time;
     try {
-      final watched = _watched[uid];
-      time = watched != null && watched.heard ? watched.time : await _config.remote.time(uid);
+      final heard = _watches.heardOf(uid);
+      time = heard != null ? heard.$1 : await _config.remote.time(uid);
     } on Object {
       if (!latest) _retries.failed(uid, null, () => unawaited(get(uid, latest: false)));
       return _copies.read(uid);
