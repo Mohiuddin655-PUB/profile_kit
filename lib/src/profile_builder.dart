@@ -11,7 +11,7 @@ import 'public_profiles.dart';
 /// type PublicProfiles.init was given.
 class ProfileBuilder<T> extends StatefulWidget {
   /// See each field.
-  const ProfileBuilder({super.key, required this.uid, required this.builder, this.same, this.visibleOnly, this.child});
+  const ProfileBuilder({super.key, required this.uid, required this.builder, this.same, this.onChanged, this.visibleOnly, this.child});
 
   /// Whose profile.
   final String uid;
@@ -23,6 +23,9 @@ class ProfileBuilder<T> extends StatefulWidget {
   /// A new profile that shows the same as the one before (only what this builds from): no rebuild. None: every
   /// new one rebuilds.
   final bool Function(T before, T after)? same;
+
+  /// Told each profile had while watched, the first and each new one, for work beyond building (a list's own copy).
+  final void Function(T profile)? onChanged;
 
   /// Watches only while over half of it is on screen; null: the config's visibleOnly.
   final bool? visibleOnly;
@@ -56,6 +59,8 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
   void initState() {
     super.initState();
     _sync();
+    // Not during the build that made it.
+    if (_watching != null) WidgetsBinding.instance.addPostFrameCallback((_) => _tell());
   }
 
   @override
@@ -98,6 +103,7 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
     final before = _state;
     if (after == null || identical(after, before)) return;
     _state = after;
+    _tell();
     if (_looksSame(before, after)) return;
     setState(() {});
   }
@@ -117,6 +123,12 @@ class _ProfileBuilderState<T> extends State<ProfileBuilder<T>> {
     _visible = visible;
     if (!visible) _stop();
     setState(_sync);
+    if (visible) _tell();
+  }
+
+  void _tell() {
+    if (!mounted) return;
+    if (_state case ProfileShown<T>(:final profile)) widget.onChanged?.call(profile);
   }
 
   @override
