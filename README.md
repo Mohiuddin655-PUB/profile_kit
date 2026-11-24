@@ -22,9 +22,8 @@ final profiles = PublicProfiles.of<MyProfile>();
 profiles.login(uid);                       // signed in
 profiles.logout();                         // signed out
 
-ProfileBuilder<MyProfile>(uid: uid, builder: (context, profile, child) => ...);   // auto
+ProfileBuilder<MyProfile>(uid: uid, builder: (context, state, child) => ...);   // auto: state.profile, state.failure
 final p = profiles.watch(uid); /* ... */ profiles.unwatch(uid);                   // manual
 await profiles.get(uid);                   // once
 ```
 
-The flow: docs/anom/architectures/{flowcharts,algorithms,schemas}/public_profiles.

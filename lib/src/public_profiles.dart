@@ -6,10 +6,11 @@ import 'profile_config.dart';
 import 'profile_copies.dart';
 import 'profile_loads.dart';
 import 'profile_retries.dart';
+import 'profile_state.dart';
 import 'profile_uses.dart';
 import 'profile_watches.dart';
 
-/// Others' profiles (docs/anom/architectures/*/public_profiles): each kept in the cache with the backend's time it was
+/// Others' profiles: each kept in the cache with the backend's time it was
 /// read at, and read again only when that time is newer than the cache's. [init] once, then [i] or [of].
 class PublicProfiles<T> {
   PublicProfiles._(this._config);
@@ -83,8 +84,8 @@ class PublicProfiles<T> {
   /// [uid] left a screen; once for each [watch]. The listener closes unwatchGrace after the last.
   void unwatch(String uid) => _watches.unwatch(uid);
 
-  /// Whether the last look at [uid] on screen ended with no profile had; false when they aren't watched.
-  ValueListenable<bool> failedOf(String uid) => _watches.failedOf(uid);
+  /// Why the last look at [uid] on screen ended with no profile had; null when it didn't or they aren't watched.
+  ValueListenable<ProfileFailure?> failureOf(String uid) => _watches.failureOf(uid);
 
   /// [remote], a profile another read brought (a liked card), kept so it isn't read again. [since]: when that read
   /// started, by the server's clock; kept as its time, with no read of the backend's time.

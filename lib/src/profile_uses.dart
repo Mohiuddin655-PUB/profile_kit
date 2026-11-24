@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import '../keys/profile_copy_keys.dart';
 import 'profile_config.dart';
 
-/// The cache's limit (flowcharts/public_profiles, App: the cache's limit): at most limit people, the least recently
+/// The cache's limit: at most limit people, the least recently
 /// used dropped first with their retry, checked when the list is saved (by then the rows a list just showed are
 /// watched); someone watched is never dropped.
 class ProfileUses {

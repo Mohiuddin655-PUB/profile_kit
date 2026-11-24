@@ -3,7 +3,7 @@ import 'dart:async' show Timer;
 import '../keys/profile_copy_keys.dart';
 import 'profile_config.dart';
 
-/// Trying again (flowcharts/public_profiles, App: trying again): only the first failure of an update starts a timer
+/// Trying again: only the first failure of an update starts a timer
 /// (firstRetry) and saves no slot, so if the app closes first, the next time on screen tries it at once; after that, an
 /// update is tried again only when it is on screen and its next slot (retrySlots) has come. Out of slots, or loaded,
 /// the update is marked loaded; a new update starts again. Kept in the cache, one for each person.

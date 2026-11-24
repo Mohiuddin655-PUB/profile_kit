@@ -5,9 +5,10 @@ import '../keys/profile_copy_keys.dart';
 import 'profile_config.dart';
 import 'profile_copies.dart';
 import 'profile_retries.dart';
+import 'profile_state.dart';
 import 'profile_uses.dart';
 
-/// A load (flowcharts/public_profiles, App: a load): one read of a person at a time, saved to the cache with the time
+/// A load: one read of a person at a time, saved to the cache with the time
 /// had before it; a failed read is handed to [ProfileRetries], a failed save told once an app run.
 class ProfileLoads<T> {
   /// [_show]: the new copy, for whoever watches that person.
@@ -23,6 +24,9 @@ class ProfileLoads<T> {
 
   /// Whose last read was refused or broke (not the phone's problem: the net, a timeout).
   final _refused = <String>{};
+
+  /// Why each person's last load gave null, until one comes.
+  final _failures = <String, ProfileFailure>{};
 
   /// One failed save is enough to know of it: a phone that can't keep them fails each time.
   bool _saveFailTold = false;
@@ -68,20 +72,28 @@ class ProfileLoads<T> {
   /// [uid]'s last read was refused or broke, rather than not reaching the server.
   bool refused(String uid) => _refused.contains(uid);
 
+  /// Why [uid]'s last load gave null; null when it didn't.
+  ProfileFailure? failureOf(String uid) => _failures[uid];
+
   /// Whether [uid] is loading now.
   Future<Map<String, Object?>?>? running(String uid) => _loading[uid];
 
   Future<Map<String, Object?>?> _load(String uid, Object? time) async {
-    if (!_config.online()) return null;
+    if (!_config.online()) return _fail(uid, ProfileFailure.offline);
 
     final Map<String, Object?>? remote;
     try {
       remote = await _config.remote.read(uid);
     } on Object catch (error, stack) {
-      if (!_config.remote.unreachable(error) && _config.online()) _refused.add(uid);
+      final reason = !_config.online()
+          ? ProfileFailure.offline
+          : _config.remote.unreachable(error)
+          ? ProfileFailure.unreachable
+          : ProfileFailure.refused;
+      if (reason == ProfileFailure.refused) _refused.add(uid);
       failed(error, stack, ProfileErrors.load);
       _retries.failed(uid, time, () => unawaited(load(uid, time)));
-      return null;
+      return _fail(uid, reason);
     }
 
     _refused.remove(uid);
@@ -92,12 +104,18 @@ class ProfileLoads<T> {
       // No new one given: it waits for its next slot like any failed load, so a phone that can't keep it doesn't read
       // it each time it is on screen.
       _retries.failed(uid, time, () => unawaited(load(uid, time)));
-      return null;
+      return _fail(uid, ProfileFailure.notSaved);
     }
+    _failures.remove(uid);
     _retries.loaded(uid, time);
     _uses.used(uid);
     _show(uid, copy);
     return copy;
+  }
+
+  Map<String, Object?>? _fail(String uid, ProfileFailure reason) {
+    _failures[uid] = reason;
+    return null;
   }
 
   /// [error] told to onError unless the server just couldn't be reached.

@@ -9,9 +9,10 @@ import 'profile_config.dart';
 import 'profile_copies.dart';
 import 'profile_loads.dart';
 import 'profile_retries.dart';
+import 'profile_state.dart';
 import 'profile_watch.dart';
 
-/// On screen (flowcharts/public_profiles, App: on screen): one listener of the time a person, however many views, and a
+/// On screen: one listener of the time a person, however many views, and a
 /// look each time a view comes or a time is heard. On screen means with the app in front: the app going to the
 /// background is every view leaving, so each listener stays unwatchGrace and stops; coming back, each view still there
 /// is seen again.
@@ -43,7 +44,7 @@ class ProfileWatches<T> {
   /// A new copy of [uid], for their views.
   void show(String uid, Map<String, Object?> copy) => _watched[uid]?.update(copy, _copies.givenOf(copy));
 
-  /// See Profiles.watch.
+  /// See PublicProfiles.watch.
   ValueListenable<T?> watch(String uid) {
     var watched = _watched[uid];
     if (watched == null) {
@@ -64,7 +65,7 @@ class ProfileWatches<T> {
     return watched.profile;
   }
 
-  /// See Profiles.unwatch.
+  /// See PublicProfiles.unwatch.
   void unwatch(String uid) {
     final watched = _watched[uid];
     if (watched == null || watched.screens == 0) return;
@@ -78,8 +79,8 @@ class ProfileWatches<T> {
     });
   }
 
-  /// See Profiles.failedOf.
-  ValueListenable<bool> failedOf(String uid) => _watched[uid]?.failed ?? ValueNotifier(false);
+  /// See PublicProfiles.failureOf.
+  ValueListenable<ProfileFailure?> failureOf(String uid) => _watched[uid]?.failure ?? ValueNotifier(null);
 
   /// Nothing is listened to any more; the views are let go.
   void stop() {
@@ -139,7 +140,7 @@ class ProfileWatches<T> {
     final watched = _watched[uid];
     if (watched == null || watched.screens == 0 || !_front) return;
     // Offline no time comes, so the view isn't left waiting for one.
-    if (!_config.online()) return watched.missed();
+    if (!_config.online()) return watched.missed(ProfileFailure.offline);
     if (!watched.heard) return;
     // The cache itself, as keep may have filled it since: then it is what shows.
     final cache = _copies.read(uid);
@@ -147,8 +148,8 @@ class ProfileWatches<T> {
       if (cache != null && cache[ProfileCopyKeys.time] != watched.copy?[ProfileCopyKeys.time]) watched.update(cache, _copies.givenOf(cache));
       return;
     }
-    if (!_retries.allows(uid, watched.time)) return watched.missed();
+    if (!_retries.allows(uid, watched.time)) return watched.missed(ProfileFailure.retryLater);
 
-    if (await _loads().load(uid, watched.time) == null) watched.missed();
+    if (await _loads().load(uid, watched.time) == null) watched.missed(_loads().failureOf(uid) ?? ProfileFailure.unreachable);
   }
 }

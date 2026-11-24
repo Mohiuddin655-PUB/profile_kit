@@ -9,5 +9,6 @@ export 'src/memory_profile_store.dart';
 export 'src/profile_builder.dart';
 export 'src/profile_config.dart';
 export 'src/profile_remote.dart';
+export 'src/profile_state.dart';
 export 'src/profile_store.dart';
 export 'src/public_profiles.dart';
