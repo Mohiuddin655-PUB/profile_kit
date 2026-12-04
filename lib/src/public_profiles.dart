@@ -104,6 +104,12 @@ class PublicProfiles<T> {
     await _loads.keep(uid, remote, since: since);
   }
 
+  /// [uid] forgotten, as if never met: their copy, retry and place in the cache's limit gone; a later get reads them
+  /// from the backend again.
+  Future<void> forget(String uid) async {
+    if (uid.isNotEmpty) await _uses.forget(uid);
+  }
+
   /// [uid] is signed in; another uid kept is logged out first.
   void login(String uid) {
     if (_me.isNotEmpty && uid != _me) logout();

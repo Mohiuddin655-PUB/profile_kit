@@ -61,6 +61,14 @@ class ProfileUses {
     unawaited(_config.store.write(_config.usesKey, {ProfileCopyKeys.ids: order.toList()}));
   }
 
+  /// [uid] forgotten: off the list, their copy and retry gone.
+  Future<void> forget(String uid) async {
+    final order = _order ??= _open();
+    if (order.remove(uid)) _save ??= Timer(_config.usesSaveAfter, _saveNow);
+    await _config.store.remove('${_config.copyKeyPrefix}$uid');
+    await _config.store.remove(_retryKeyOf(uid));
+  }
+
   /// Not used any more (tests, a reset): nothing is saved later.
   void dispose() {
     _save?.cancel();
